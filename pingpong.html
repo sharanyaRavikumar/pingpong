@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ping Pong Showdown – our scoreboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --night: #1a0f3d;
+    --night-2: #2a1a5e;
+    --table: #1747b8;
+    --table-dark: #103589;
+    --line: #f6f1e4;
+    --ball: #ff8a1f;
+    --p1: #ff5fa2;
+    --p2: #3de3ea;
+    --cream: #fff4d6;
+    --gold: #ffd23f;
+    --display: 'Press Start 2P', 'Courier New', monospace;
+    --body: 'VT323', 'Courier New', monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: repeating-conic-gradient(var(--night) 0 25%, #20134a 0 50%) 0 0 / 48px 48px;
+    color: var(--cream);
+    font-family: var(--body);
+    font-size: 24px;
+    line-height: 1.2;
+    min-height: 100vh;
+  }
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 2px, rgba(0,0,0,.14) 2px 3px);
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 4px solid var(--gold); outline-offset: 3px; }
+
+  .wrap { max-width: 980px; margin: 0 auto; padding: 20px 16px 60px; }
+
+  header { text-align: center; padding: 18px 0 22px; }
+  h1 {
+    font-family: var(--display); font-weight: 400;
+    font-size: clamp(20px, 5.4vw, 44px); line-height: 1.25; margin: 0;
+    color: var(--gold);
+    text-shadow: 4px 4px 0 var(--p1), 8px 8px 0 #7a2b9e;
+    letter-spacing: 1px;
+  }
+  .tagline { margin: 22px 0 0; color: var(--p2); font-size: 26px; }
+  .tagline .blink { animation: blink 1s steps(2, start) infinite; }
+  @keyframes blink { to { visibility: hidden; } }
+
+  /* ---------- scoreboard ---------- */
+  .cabinet {
+    border: 6px solid var(--line); border-radius: 6px; background: var(--table);
+    box-shadow: 0 0 0 6px var(--night), 0 0 0 10px var(--p1), 0 14px 0 10px rgba(0,0,0,.35);
+    position: relative; overflow: hidden;
+  }
+  .table-top { display: grid; grid-template-columns: 1fr 1fr; position: relative; min-height: 330px; }
+  .table-top::before {
+    content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 8px; margin-left: -4px;
+    background: repeating-linear-gradient(to bottom, var(--line) 0 14px, transparent 14px 26px);
+    opacity: .9; z-index: 1; pointer-events: none;
+  }
+  .side {
+    position: relative; text-align: center; padding: 18px 10px 18px;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .side .tap {
+    flex: 1; width: 100%; min-height: 170px; background: transparent; border: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    border-radius: 4px; -webkit-tap-highlight-color: transparent; user-select: none;
+  }
+  .side .tap:hover { background: rgba(255,255,255,.07); }
+  .side .tap:active .score { transform: scale(1.12); }
+  .score {
+    font-family: var(--display); font-size: clamp(54px, 15vw, 128px); line-height: 1;
+    transition: transform .08s steps(2);
+  }
+  .score.pop { animation: pop .35s steps(4); }
+  @keyframes pop { 30% { transform: scale(1.25); } }
+  .p1 .score { color: var(--p1); text-shadow: 4px 4px 0 #6b1f4b; }
+  .p2 .score { color: var(--p2); text-shadow: 4px 4px 0 #0c5a63; }
+  .tap-hint { font-size: 24px; color: rgba(255,244,214,.8); }
+  .name {
+    width: 100%; max-width: 280px; font-family: var(--display); font-size: clamp(11px, 2.4vw, 15px);
+    text-align: center; background: rgba(10,10,40,.55); border: 3px solid var(--line);
+    border-radius: 4px; padding: 12px 8px;
+  }
+  .p1 .name { border-color: var(--p1); }
+  .p2 .name { border-color: var(--p2); }
+  .name::placeholder { color: rgba(255,244,214,.5); }
+  .crown-slot { height: 30px; font-size: 30px; color: var(--gold); line-height: 30px; }
+
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center;
+    padding: 14px; background: var(--table-dark); border-top: 6px solid var(--line);
+  }
+  .btn {
+    font-family: var(--display); font-size: 11px; background: var(--cream); color: var(--night);
+    border: 0; border-radius: 4px; padding: 12px 14px; box-shadow: 0 5px 0 #b9a77a;
+    transition: transform .06s, box-shadow .06s;
+  }
+  .btn:hover { background: #fff; }
+  .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #b9a77a; }
+  .btn.hot { background: var(--ball); box-shadow: 0 5px 0 #a8500a; }
+  .btn.hot:hover { background: #ffa04a; }
+  .btn.hot:active { box-shadow: 0 1px 0 #a8500a; }
+  .btn.ghost { background: transparent; color: var(--cream); box-shadow: inset 0 0 0 3px var(--cream); }
+  .btn[disabled] { opacity: .4; cursor: not-allowed; }
+  .status { width: 100%; text-align: center; font-size: 28px; color: var(--gold); min-height: 1.2em; }
+
+  /* ---------- sections ---------- */
+  section.panel { margin-top: 54px; }
+  h2 {
+    font-family: var(--display); font-weight: 400; font-size: clamp(14px, 3vw, 20px);
+    color: var(--gold); margin: 0 0 22px; text-shadow: 3px 3px 0 #7a2b9e;
+  }
+  .card { background: rgba(10,6,30,.7); border: 4px solid var(--cream); border-radius: 6px; padding: 18px; }
+
+  .meter { display: flex; height: 22px; margin: 4px 0 8px; border: 3px solid var(--cream); border-radius: 3px; overflow: hidden; background: #000; }
+  .meter i { display: block; transition: width .4s steps(8); }
+  .meter .a { background: var(--p1); } .meter .b { background: var(--p2); } .meter .d { background: #8d84b8; }
+  .cd { color: #b9b0e0; }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 22px; }
+  .stat { border: 3px dashed rgba(255,244,214,.45); border-radius: 4px; padding: 12px 14px; }
+  .stat .k { color: rgba(255,244,214,.75); font-size: 22px; }
+  .stat .v { font-family: var(--display); font-size: 13px; line-height: 1.6; margin-top: 6px; overflow-wrap: anywhere; }
+  .c1 { color: var(--p1); } .c2 { color: var(--p2); } .cg { color: var(--gold); }
+
+  .add-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 18px; }
+  .add-form label { display: flex; flex-direction: column; gap: 4px; font-size: 22px; }
+  .add-form input {
+    background: #0b0724; border: 3px solid var(--cream); border-radius: 4px;
+    padding: 8px 10px; width: 100px; font-size: 24px;
+  }
+  .add-form input[type="date"] { width: 190px; color-scheme: dark; }
+  .add-form .err { width: 100%; color: var(--ball); min-height: 1.1em; }
+  .add-form .hint { width: 100%; }
+  .hint { color: rgba(255,244,214,.7); font-size: 22px; }
+  .list { list-style: none; margin: 0; padding: 0; }
+  .row {
+    display: grid; grid-template-columns: 56px 1fr auto auto auto; gap: 12px; align-items: center;
+    padding: 10px 4px; border-bottom: 3px dotted rgba(255,244,214,.3);
+  }
+  .row:last-child { border-bottom: 0; }
+  .row .rank { font-family: var(--display); font-size: 12px; color: rgba(255,244,214,.55); }
+  .row .date { font-size: 22px; color: rgba(255,244,214,.7); }
+  .row .res { font-size: 26px; overflow-wrap: anywhere; }
+  .row .res b { font-weight: 400; }
+  .row .pts { font-family: var(--display); font-size: 16px; white-space: nowrap; }
+  .del { background: transparent; border: 0; color: rgba(255,244,214,.55); font-size: 26px; padding: 2px 8px; border-radius: 3px; }
+  .del:hover { color: var(--ball); background: rgba(255,255,255,.08); }
+  .edit:hover { color: var(--gold); }
+  .empty { text-align: center; padding: 26px 8px; font-size: 26px; color: rgba(255,244,214,.8); }
+  .footer-note { margin-top: 40px; text-align: center; font-size: 22px; }
+  .footer-note button { background: none; border: 0; color: var(--ball); text-decoration: underline; font-size: inherit; padding: 0 4px; }
+
+  /* ---------- cups ---------- */
+  .season-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; align-items: baseline; margin-bottom: 14px; }
+  .season-title { font-family: var(--display); font-size: 14px; color: var(--cream); }
+  .slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .slot {
+    border: 4px solid rgba(255,244,214,.3); border-radius: 4px; padding: 10px 4px; text-align: center;
+    display: flex; flex-direction: column; gap: 4px; min-height: 104px; justify-content: center;
+    background: rgba(255,255,255,.03);
+  }
+  .slot b { font-family: var(--display); font-size: 10px; font-weight: 400; color: rgba(255,244,214,.7); }
+  .slot .sd { font-size: 20px; color: rgba(255,244,214,.75); }
+  .slot .ss { font-family: var(--display); font-size: 13px; }
+  .slot.empty-slot { border-style: dashed; }
+  .slot.empty-slot .ss { color: rgba(255,244,214,.35); }
+  .slot.win0 { border-color: var(--p1); } .slot.win0 .ss { color: var(--p1); }
+  .slot.win1 { border-color: var(--p2); } .slot.win1 .ss { color: var(--p2); }
+  .slot.win2 { border-color: #8d84b8; } .slot.win2 .ss { color: #b9b0e0; }
+  .slot.live { border-style: dashed; border-color: var(--gold); }
+  .slot .tag { font-size: 18px; color: var(--gold); }
+  .season-line { margin: 16px 0 0; }
+  .season-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+  .season-wait { padding: 8px 0; text-align: center; font-size: 26px; }
+  .champs { list-style: none; margin: 22px 0 0; padding: 0; }
+  .champs li {
+    display: grid; grid-template-columns: auto 1fr auto; gap: 8px 14px; align-items: center;
+    padding: 12px 4px; border-top: 3px dotted rgba(255,244,214,.3);
+  }
+  .champs .sname { font-family: var(--display); font-size: 12px; color: var(--gold); }
+  .champs .sres { font-size: 24px; overflow-wrap: anywhere; }
+  .champs .btn { font-size: 10px; padding: 10px 12px; }
+  .owed { color: var(--ball); }
+
+  #confetti { position: fixed; inset: 0; z-index: 41; pointer-events: none; display: none; }
+
+  @media (max-width: 560px) {
+    body { font-size: 22px; }
+    .table-top { min-height: 300px; }
+    .stat-grid { grid-template-columns: 1fr; }
+    .row { grid-template-columns: 1fr auto auto auto; }
+    .row .rank { display: none; }
+    .row .date { grid-column: 1 / -1; order: -1; }
+    .slots { gap: 5px; }
+    .slot { min-height: 92px; padding: 8px 2px; }
+    .slot .sd { font-size: 17px; } .slot .ss { font-size: 11px; }
+    .champs li { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tagline .blink { animation: none; }
+    .score, .meter i, .score.pop { transition: none; animation: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>PING PONG<br>SHOWDOWN</h1>
+    <p class="tagline">Overall score. Winner buys snacks<span class="blink">_</span></p>
+  </header>
+
+  <main>
+    <div class="cabinet">
+      <div class="table-top">
+        <div class="side p1">
+          <input class="name" id="name1" maxlength="14" placeholder="Player 1" aria-label="Player 1 name">
+          <button class="tap" id="tap1" aria-label="Add a match win for player 1 to today's session">
+            <span class="score" id="score1">0</span>
+            <span class="tap-hint">sessions won<br>tap = match win</span>
+          </button>
+          <div class="crown-slot" id="crown1" aria-hidden="true"></div>
+        </div>
+        <div class="side p2">
+          <input class="name" id="name2" maxlength="14" placeholder="Player 2" aria-label="Player 2 name">
+          <button class="tap" id="tap2" aria-label="Add a match win for player 2 to today's session">
+            <span class="score" id="score2">0</span>
+            <span class="tap-hint">sessions won<br>tap = match win</span>
+          </button>
+          <div class="crown-slot" id="crown2" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="status" id="status" aria-live="polite"></div>
+        <div class="hint" id="todayLine" style="width:100%;text-align:center"></div>
+        <button class="btn hot" id="drawBtn">Log a draw</button>
+        <button class="btn" id="undo">Undo last</button>
+        <button class="btn ghost" id="mute" aria-pressed="false">Sound on</button>
+      </div>
+    </div>
+
+    <section class="panel" aria-labelledby="season-h">
+      <h2 id="season-h">The Cup</h2>
+      <div class="card" id="seasonCard"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="stats-h">
+      <h2 id="stats-h">High scores</h2>
+      <div class="card" id="statsCard"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="hist-h">
+      <h2 id="hist-h">Session log</h2>
+      <div class="card">
+        <form class="add-form" id="addForm">
+          <label>Date <input type="date" id="addDate" required></label>
+          <label><span id="lblA">Player 1</span> wins <input type="number" id="addA" min="0" max="999" inputmode="numeric" required></label>
+          <label><span id="lblB">Player 2</span> wins <input type="number" id="addB" min="0" max="999" inputmode="numeric" required></label>
+          <label>Draws <input type="number" id="addD" min="0" max="999" inputmode="numeric" placeholder="0"></label>
+          <button class="btn hot" type="submit" id="saveBtn">Save session</button>
+          <div class="hint" id="formHint">Enter the final score for a play day. For 16 matches that ended 8–8, put 8 and 8. Saving a date that's already logged replaces it.</div>
+          <div class="err" id="addErr" role="alert"></div>
+        </form>
+        <ol class="list" id="history"></ol>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="backup-h">
+      <h2 id="backup-h">Backup</h2>
+      <div class="card">
+        <p style="margin:0 0 14px">Scores live in this browser only. Save a backup file to keep them safe, or to move them to another device.</p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+          <button class="btn hot" id="exportBtn">Export backup</button>
+          <button class="btn" id="importBtn">Import backup</button>
+          <input type="file" id="importFile" accept="application/json,.json" hidden>
+        </div>
+        <div class="status" id="backupMsg" role="status" style="text-align:left; margin-top:14px; font-size:24px"></div>
+      </div>
+    </section>
+  </main>
+
+  <p class="footer-note"><button id="wipe">Clear everything</button></p>
+</div>
+<canvas id="confetti"></canvas>
+
+<script>
+(() => {
+  const KEY = 'paddle-battle-v1';
+  const $ = id => document.getElementById(id);
+  const DRAW = 2;
+  const SEASON_LEN = 5;
+
+  // One entry per play day (a session): { date, wa, wb, wd } = match wins for player 1, player 2, and draws.
+  const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  const cnt = v => Number.isFinite(v) && v > 0 ? Math.min(Math.floor(v), 9999) : 0;
+
+  // Accepts current entries and older saves (one record per match) and returns one entry per date.
+  function normalizeList(list) {
+    const by = new Map();
+    (Array.isArray(list) ? list : []).forEach(m => {
+      if (!m || !isDate(m.date)) return;
+      let wa = 0, wb = 0, wd = 0;
+      if ('wa' in m || 'wb' in m) { wa = cnt(m.wa); wb = cnt(m.wb); wd = cnt(m.wd); }
+      else {
+        let w = m.w;
+        if (w !== 0 && w !== 1 && w !== DRAW) {
+          if (!Number.isFinite(m.a) || !Number.isFinite(m.b)) return;
+          w = m.a === m.b ? DRAW : (m.a > m.b ? 0 : 1);
+        }
+        if (w === 0) wa = 1; else if (w === 1) wb = 1; else wd = 1;
+      }
+      const e = by.get(m.date) || { date: m.date, wa: 0, wb: 0, wd: 0 };
+      e.wa += wa; e.wb += wb; e.wd += wd; by.set(m.date, e);
+    });
+    return [...by.values()].filter(e => e.wa + e.wb + e.wd > 0).sort((x, y) => x.date.localeCompare(y.date));
+  }
+
+  let state = { names: ['', ''], entries: [], muted: false, closedDates: [], snackDone: {}, undo: [] };
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY)) || {};
+    state.names = Array.isArray(raw.names) ? [String(raw.names[0] || '').slice(0, 14), String(raw.names[1] || '').slice(0, 14)] : state.names;
+    state.entries = normalizeList(raw.entries || raw.matches);
+    state.muted = !!raw.muted;
+    state.closedDates = Array.isArray(raw.closedDates) ? raw.closedDates.filter(isDate) : [];
+    state.snackDone = raw.snackDone && typeof raw.snackDone === 'object' ? raw.snackDone : {};
+    state.undo = Array.isArray(raw.undo) ? raw.undo.filter(u => u && isDate(u.date) && ['wa', 'wb', 'wd'].includes(u.k)).slice(-30) : [];
+  } catch (e) {}
+  const save = () => {
+    try { localStorage.setItem(KEY, JSON.stringify({ names: state.names, entries: state.entries, muted: state.muted, closedDates: state.closedDates, snackDone: state.snackDone, undo: state.undo })); } catch (e) {}
+  };
+
+  const nm = i => (state.names[i] || '').trim() || (i === 0 ? 'Player 1' : 'Player 2');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const find = date => state.entries.find(e => e.date === date);
+  const total = e => e.wa + e.wb + e.wd;
+  const sessionWin = e => e.wa > e.wb ? 0 : e.wb > e.wa ? 1 : DRAW;
+  const wins = () => state.entries.reduce((w, e) => { w[0] += e.wa; w[1] += e.wb; return w; }, [0, 0]);
+  const drawCount = () => state.entries.reduce((n, e) => n + e.wd, 0);
+  const matchCount = () => state.entries.reduce((n, e) => n + total(e), 0);
+
+  // ---------- sound ----------
+  let ac;
+  function beep(freq, dur = .08, type = 'square') {
+    if (state.muted) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = freq; g.gain.value = .06;
+      o.connect(g); g.connect(ac.destination);
+      o.start(); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + dur);
+      o.stop(ac.currentTime + dur);
+    } catch (e) {}
+  }
+  const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, .14), i * 110));
+
+  // ---------- scoreboard ----------
+  let flash = '';
+  const LINES = [
+    'Smashing.', 'Someone is smug now.', 'The table trembles.', 'Paddle has spoken.',
+    'No mercy shown.', 'Rematch is now legally required.', 'Dinner is on the loser.'
+  ];
+  function renderBoard() {
+    // big numbers = sessions won (not individual matches)
+    const w = [0, 0, 0];
+    state.entries.forEach(e => w[sessionWin(e)]++);
+    $('score1').textContent = w[0];
+    $('score2').textContent = w[1];
+    if (document.activeElement !== $('name1')) $('name1').value = state.names[0];
+    if (document.activeElement !== $('name2')) $('name2').value = state.names[1];
+    $('crown1').textContent = w[0] > w[1] ? '♛' : '';
+    $('crown2').textContent = w[1] > w[0] ? '♛' : '';
+    $('mute').textContent = state.muted ? 'Sound off' : 'Sound on';
+    $('mute').setAttribute('aria-pressed', state.muted);
+    $('undo').disabled = !state.undo.length;
+    $('lblA').textContent = nm(0); $('lblB').textContent = nm(1);
+
+    let msg;
+    if (flash) msg = flash;
+    else if (!state.entries.length) msg = 'No sessions yet. Save a session below, or tap a side after each match.';
+    else {
+      if (w[0] === w[1]) msg = 'All tied up at ' + w[0] + ' ' + (w[0] === 1 ? 'session' : 'sessions') + '.';
+      else { const lead = w[0] > w[1] ? 0 : 1, d = Math.abs(w[0] - w[1]); msg = nm(lead) + ' leads by ' + plural(d, 'session', 'sessions') + '.'; }
+      if (w[DRAW]) msg += ' ' + plural(w[DRAW], 'tied session', 'tied sessions') + '.';
+    }
+    $('status').textContent = msg;
+    const t = find(today());
+    $('todayLine').textContent = t && !sessionClosed(t.date)
+      ? `Today so far: ${nm(0)} ${t.wa} – ${t.wb} ${nm(1)}${t.wd ? ' (' + plural(t.wd, 'draw', 'draws') + ')' : ''}. Counts as a session win for whoever leads.` : '';
+  }
+
+  // ---------- stats ----------
+  function sessionStreaks() {
+    let best = [0, 0], run = 0, who = -1;
+    state.entries.forEach(e => {
+      const sw = sessionWin(e);
+      if (sw === DRAW) { who = -1; run = 0; return; }   // a drawn session breaks any streak
+      if (sw === who) run++; else { who = sw; run = 1; }
+      if (run > best[sw]) best[sw] = run;
+    });
+    return { best, cur: who, curLen: run };
+  }
+  function renderStats() {
+    const es = state.entries, el = $('statsCard');
+    if (!es.length) {
+      el.innerHTML = '<div class="empty">No matches yet.<br>Log a win or save a session and the stats show up here.</div>';
+      return;
+    }
+    const w = wins(), n = matchCount(), dr = drawCount(), st = sessionStreaks();
+    const pct0 = Math.round(w[0] / n * 100), pct1 = Math.round(w[1] / n * 100), pctD = Math.max(0, 100 - pct0 - pct1);
+    const sw = [0, 0, 0]; es.forEach(e => sw[sessionWin(e)]++);
+    const curTxt = st.cur === -1 ? '<span class="cg">None right now</span>'
+      : `<span class="${st.cur === 0 ? 'c1' : 'c2'}">${esc(nm(st.cur))}: ${plural(st.curLen, 'session', 'sessions')}</span>`;
+    const decided = es.filter(e => e.wa !== e.wb);
+    let big = null;
+    decided.forEach(e => { if (!big || Math.abs(e.wa - e.wb) > Math.abs(big.wa - big.wb)) big = e; });
+    const bigTxt = big ? `${big.wa}–${big.wb}, <span class="${big.wa > big.wb ? 'c1' : 'c2'}">${esc(nm(big.wa > big.wb ? 0 : 1))}</span><br><span class="hint">${esc(shortDate(big.date))}</span>` : 'No decided sessions yet';
+    const longest = es.reduce((b, e) => total(e) > total(b) ? e : b);
+    el.innerHTML = `
+      <div class="meter" role="img" aria-label="Share of matches: ${esc(nm(0))} ${pct0} percent, ${esc(nm(1))} ${pct1} percent, draws ${pctD} percent">
+        <i class="a" style="width:${pct0}%"></i><i class="d" style="width:${pctD}%"></i><i class="b" style="width:${pct1}%"></i>
+      </div>
+      <div style="text-align:center">${plural(n, 'match', 'matches')} over ${plural(es.length, 'session', 'sessions')}${dr ? ' &middot; ' + plural(dr, 'draw', 'draws') : ''}</div>
+      <div class="stat-grid">
+        <div class="stat"><div class="k">Sessions won</div><div class="v"><span class="c1">${esc(nm(0))}: ${sw[0]}</span><br><span class="c2">${esc(nm(1))}: ${sw[1]}</span>${sw[DRAW] ? `<br><span class="cd">Tied: ${sw[DRAW]}</span>` : ''}</div></div>
+        <div class="stat"><div class="k">Current streak</div><div class="v">${curTxt}</div></div>
+        <div class="stat"><div class="k">Longest streak</div><div class="v"><span class="c1">${esc(nm(0))}: ${st.best[0]}</span><br><span class="c2">${esc(nm(1))}: ${st.best[1]}</span></div></div>
+        <div class="stat"><div class="k">Biggest session win</div><div class="v cg">${bigTxt}</div></div>
+        <div class="stat"><div class="k">Average matches per session</div><div class="v cg">${(n / es.length).toFixed(1)}</div></div>
+        <div class="stat"><div class="k">Longest session</div><div class="v cg">${plural(total(longest), 'match', 'matches')}<br><span class="hint">${esc(shortDate(longest.date))}</span></div></div>
+      </div>`;
+  }
+
+  // ---------- log ----------
+  const fmtDate = iso => {
+    const d = new Date(iso + 'T12:00:00');
+    return isNaN(d) ? iso : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  };
+  const shortDate = iso => { const d = new Date(iso + 'T12:00:00'); return isNaN(d) ? iso : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+  function renderHistory() {
+    const ul = $('history');
+    if (!state.entries.length) {
+      ul.innerHTML = '<li class="empty">Nothing logged yet. Saved sessions show up here, newest first.</li>';
+      return;
+    }
+    const count = state.entries.length;
+    ul.innerHTML = state.entries.map((e, i) => ({ e, i })).reverse().map(({ e, i }) => {
+      const sw = sessionWin(e);
+      const res = sw === DRAW ? '<b class="cd">Tied session</b>' : `<b class="${sw === 0 ? 'c1' : 'c2'}">${esc(nm(sw))}</b> won`;
+      const sub = plural(total(e), 'match', 'matches') + (e.wd ? `, ${plural(e.wd, 'draw', 'draws')}` : '');
+      return `<li class="row">
+        <span class="rank">#${i + 1}</span>
+        <span><span class="date">${esc(fmtDate(e.date))} &middot; ${esc(sub)}</span><br><span class="res">${res}</span></span>
+        <span class="pts"><span class="c1">${e.wa}</span> – <span class="c2">${e.wb}</span></span>
+        <button class="del edit" data-date="${e.date}" aria-label="Edit session ${i + 1} of ${count}">✎</button>
+        <button class="del rm" data-date="${e.date}" aria-label="Delete session ${i + 1} of ${count}">✕</button>
+      </li>`;
+    }).join('');
+  }
+
+  // ---------- cups (5 sessions) ----------
+  const sessionClosed = date => date < today() || state.closedDates.includes(date);
+  const reopen = d => { state.closedDates = state.closedDates.filter(x => x !== d); };
+  const closeDate = d => { if (!state.closedDates.includes(d)) state.closedDates.push(d); };
+
+  function computeSeasons() {
+    const sessions = state.entries.map(e => ({ date: e.date, w: [e.wa, e.wb], win: sessionWin(e), closed: sessionClosed(e.date) }));
+    const seasons = [];
+    for (let i = 0; i < sessions.length; i += SEASON_LEN) {
+      const chunk = sessions.slice(i, i + SEASON_LEN);
+      const sw = [0, 0, 0]; chunk.forEach(s => sw[s.win]++);
+      const complete = chunk.length === SEASON_LEN && chunk.every(s => s.closed);
+      seasons.push({ n: i / SEASON_LEN + 1, sessions: chunk, sw, complete,
+        winner: sw[0] > sw[1] ? 0 : sw[1] > sw[0] ? 1 : DRAW });
+    }
+    return seasons;
+  }
+
+  function renderSeason() {
+    const el = $('seasonCard'), seasons = computeSeasons();
+    if (!seasons.length) {
+      el.innerHTML = `<div class="season-wait">Cup 1 starts with your first session.<br><span class="hint">A session is one play day. Win the most sessions out of ${SEASON_LEN} and the snack is yours.</span></div>`;
+      return;
+    }
+    const last = seasons[seasons.length - 1];
+    const cur = last.complete ? null : last;
+    const done = seasons.filter(s => s.complete);
+    const owed = done.filter(s => !state.snackDone[s.n]).length;
+    let html = '';
+
+    if (cur) {
+      const live = cur.sessions.find(s => !s.closed);
+      const slots = Array.from({ length: SEASON_LEN }, (_, i) => {
+        const s = cur.sessions[i];
+        if (!s) return `<div class="slot empty-slot"><b>S${i + 1}</b><span class="sd">&nbsp;</span><span class="ss">–</span></div>`;
+        return `<div class="slot win${s.win}${s.closed ? '' : ' live'}"><b>S${i + 1}</b><span class="sd">${esc(shortDate(s.date))}</span><span class="ss">${s.w[0]}–${s.w[1]}</span>${s.closed ? '' : '<span class="tag">live</span>'}</div>`;
+      }).join('');
+      const left = SEASON_LEN - cur.sessions.length;
+      const prog = live
+        ? (left ? `${plural(left, 'session', 'sessions')} to go after today.` : 'Today is the final session.')
+        : `${plural(left, 'session', 'sessions')} to go. The next match you log starts session ${cur.sessions.length + 1}.`;
+      html += `
+        <div class="season-head">
+          <span class="season-title">Cup ${cur.n}</span>
+          <span class="hint">${esc(prog)}</span>
+        </div>
+        <div class="slots" role="group" aria-label="Sessions in cup ${cur.n}">${slots}</div>
+        <p class="season-line">Sessions won so far:
+          <span class="c1">${esc(nm(0))} ${cur.sw[0]}</span> &ndash; <span class="c2">${cur.sw[1]} ${esc(nm(1))}</span>${cur.sw[DRAW] ? ' <span class="cd">(' + plural(cur.sw[DRAW], 'draw', 'draws') + ')</span>' : ''}</p>
+        ${live ? `<div class="season-actions"><button class="btn hot" id="endSession">End today's session</button><span class="hint">Closes the play day so a new one can start. Tapping a win today reopens it.</span></div>` : ''}`;
+    } else {
+      html += `<div class="season-wait">Cup ${seasons.length + 1} starts with your next match.</div>`;
+    }
+
+    if (done.length) {
+      html += `<h3 style="font-family:var(--display);font-weight:400;font-size:12px;color:var(--gold);margin:${cur ? '28px' : '14px'} 0 0">Finished cups${owed ? ` <span class="owed">(${plural(owed, 'snack', 'snacks')} owed)</span>` : ''}</h3><ul class="champs">`;
+      html += done.slice().reverse().map(s => {
+        const got = !!state.snackDone[s.n];
+        const tally = `${s.sw[0]}–${s.sw[1]}${s.sw[DRAW] ? `, ${plural(s.sw[DRAW], 'draw', 'draws')}` : ''}`;
+        const res = s.winner === DRAW
+          ? `<span class="cd">Tied ${tally}.</span> ${got ? 'Snack shared.' : 'Share a snack.'}`
+          : `<b class="${s.winner === 0 ? 'c1' : 'c2'}">${esc(nm(s.winner))}</b> won ${tally}. ${got ? 'Snack delivered.' : `<span class="owed">Snack owed to ${esc(nm(s.winner))}.</span>`}`;
+        const label = s.winner === DRAW ? (got ? 'Snack shared ✓' : 'Mark snack shared') : (got ? 'Snack delivered ✓' : 'Mark snack delivered');
+        return `<li><span class="sname">Cup ${s.n}</span><span class="sres">${res}</span><button class="btn ${got ? 'ghost' : 'hot'} snack" data-n="${s.n}" aria-pressed="${got}">${label}</button></li>`;
+      }).join('');
+      html += '</ul>';
+    }
+    el.innerHTML = html;
+  }
+
+  const renderAll = () => { renderBoard(); renderSeason(); renderStats(); renderHistory(); };
+
+  // ---------- actions ----------
+  let flashTimer;
+  function setFlash(t) {
+    flash = t; clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { flash = ''; renderBoard(); }, 3500);
+  }
+  const completedCups = () => computeSeasons().filter(s => s.complete).length;
+  function cupDone(before) {
+    const done = computeSeasons().filter(s => s.complete);
+    if (done.length <= before) return false;
+    const s = done[done.length - 1];
+    setFlash(s.winner === DRAW ? 'Cup ' + s.n + ' ends in a tie. Share a snack!' : nm(s.winner) + ' wins cup ' + s.n + '. Snack time!');
+    renderBoard(); fanfare(); confetti();
+    return true;
+  }
+
+  function addWin(i) {
+    const k = i === DRAW ? 'wd' : i === 0 ? 'wa' : 'wb';
+    let e = find(today());
+    if (!e) { e = { date: today(), wa: 0, wb: 0, wd: 0 }; state.entries.push(e); state.entries.sort((x, y) => x.date.localeCompare(y.date)); }
+    e[k]++;
+    reopen(today());
+    state.undo.push({ date: e.date, k }); state.undo = state.undo.slice(-30);
+    save();
+    if (i === DRAW) {
+      setFlash('Draw logged. Nobody gets bragging rights.');
+      renderAll(); beep(440, .15, 'triangle');
+      return;
+    }
+    setFlash(nm(i) + ' takes the match! ' + LINES[Math.floor(Math.random() * LINES.length)]);
+    renderAll();
+    const s = $('score' + (i + 1)); s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop');
+    fanfare(); confetti();
+  }
+  $('tap1').onclick = () => addWin(0);
+  $('tap2').onclick = () => addWin(1);
+  $('drawBtn').onclick = () => addWin(DRAW);
+  $('undo').onclick = () => {
+    const u = state.undo.pop();
+    if (!u) return;
+    const e = find(u.date);
+    if (e && e[u.k] > 0) {
+      e[u.k]--;
+      if (total(e) === 0) state.entries = state.entries.filter(x => x !== e);
+      setFlash(u.k === 'wd' ? 'Removed the last draw.' : 'Removed the last win for ' + nm(u.k === 'wa' ? 0 : 1) + '.');
+    }
+    save(); beep(300, .1); renderAll();
+  };
+  $('mute').onclick = () => { state.muted = !state.muted; save(); renderBoard(); };
+  ['name1', 'name2'].forEach((id, i) => $(id).addEventListener('input', e => {
+    state.names[i] = e.target.value; save(); renderAll();
+  }));
+  document.addEventListener('keydown', e => {
+    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+    if (e.key === 'ArrowLeft') addWin(0);
+    if (e.key === 'ArrowRight') addWin(1);
+    if (e.key === 'd') addWin(DRAW);
+    if (e.key === 'z') $('undo').click();
+  });
+
+  // save a whole session
+  $('addDate').value = today();
+  $('addForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const err = $('addErr'), date = $('addDate').value || today();
+    const wa = parseInt($('addA').value, 10), wb = parseInt($('addB').value, 10);
+    const wd = $('addD').value === '' ? 0 : parseInt($('addD').value, 10);
+    if ([wa, wb, wd].some(v => isNaN(v) || v < 0)) { err.textContent = 'Enter a number of wins for both players. Draws can be left empty.'; return; }
+    if (wa + wb + wd === 0) { err.textContent = 'Add at least one match.'; return; }
+    const old = find(date);
+    if (old && !confirm(`Replace the saved result for ${shortDate(date)} (${old.wa}–${old.wb}) with ${wa}–${wb}?`)) return;
+    err.textContent = '';
+    const before = completedCups();
+    if (old) { old.wa = wa; old.wb = wb; old.wd = wd; }
+    else { state.entries.push({ date, wa, wb, wd }); state.entries.sort((x, y) => x.date.localeCompare(y.date)); }
+    state.undo = state.undo.filter(u => u.date !== date);
+    if (date <= today()) closeDate(date); else reopen(date);   // a saved final score closes that play day
+    $('addA').value = ''; $('addB').value = ''; $('addD').value = '';
+    $('saveBtn').textContent = 'Save session';
+    save(); renderAll(); beep(880);
+    if (!cupDone(before)) { setFlash(`Saved ${shortDate(date)}: ${wa}–${wb}.`); renderBoard(); }
+  });
+  $('history').addEventListener('click', e => {
+    const ed = e.target.closest('.edit'), rm = e.target.closest('.rm');
+    if (ed) {
+      const s = find(ed.dataset.date); if (!s) return;
+      $('addDate').value = s.date; $('addA').value = s.wa; $('addB').value = s.wb; $('addD').value = s.wd || '';
+      $('saveBtn').textContent = 'Update session';
+      $('addErr').textContent = 'Editing ' + shortDate(s.date) + '. Change the numbers and press Update session.';
+      $('addForm').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('addA').focus();
+    }
+    if (rm) {
+      if (!confirm('Delete the saved result for ' + shortDate(rm.dataset.date) + '?')) return;
+      state.entries = state.entries.filter(x => x.date !== rm.dataset.date);
+      state.undo = state.undo.filter(u => u.date !== rm.dataset.date);
+      save(); renderAll();
+    }
+  });
+
+  // cup panel: end session + snack toggle
+  $('seasonCard').addEventListener('click', e => {
+    if (e.target.closest('#endSession')) {
+      const before = completedCups();
+      closeDate(today()); save(); renderAll();
+      if (!cupDone(before)) { setFlash('Session closed.'); renderBoard(); beep(660, .1); }
+      return;
+    }
+    const b = e.target.closest('.snack');
+    if (b) {
+      const n = b.dataset.n;
+      if (state.snackDone[n]) delete state.snackDone[n]; else state.snackDone[n] = true;
+      save(); renderSeason(); beep(state.snackDone[n] ? 880 : 300, .1);
+    }
+  });
+
+  // ---------- backup ----------
+  const say = t => { $('backupMsg').textContent = t; };
+  $('exportBtn').onclick = () => {
+    const data = { app: 'paddle-battle', version: 4, exportedAt: new Date().toISOString(), names: state.names,
+      entries: state.entries, closedDates: state.closedDates, snackDone: state.snackDone };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `paddle-battle-backup-${today()}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    say(`Saved ${plural(state.entries.length, 'session', 'sessions')} to ${a.download}. Check your Downloads folder.`);
+  };
+  $('importBtn').onclick = () => $('importFile').click();
+  $('importFile').addEventListener('change', e => {
+    const file = e.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const d = JSON.parse(reader.result);
+        if (!d || d.app !== 'paddle-battle' || !(Array.isArray(d.entries) || Array.isArray(d.matches))) throw new Error('bad');
+        const incoming = normalizeList(d.entries || d.matches);
+        const fresh = incoming.filter(x => !find(x.date));
+        state.entries = state.entries.concat(fresh).sort((x, y) => x.date.localeCompare(y.date));
+        if (Array.isArray(d.closedDates)) state.closedDates = [...new Set(state.closedDates.concat(d.closedDates.filter(isDate)))];
+        if (d.snackDone && typeof d.snackDone === 'object') state.snackDone = Object.assign({}, d.snackDone, state.snackDone);
+        if (Array.isArray(d.names) && !state.names.some(n => n && n.trim())) state.names = [String(d.names[0] || '').slice(0, 14), String(d.names[1] || '').slice(0, 14)];
+        save(); renderAll();
+        say(`Imported ${plural(fresh.length, 'new session', 'new sessions')}. ${plural(incoming.length - fresh.length, 'date', 'dates')} already in your log ${incoming.length - fresh.length === 1 ? 'was' : 'were'} skipped.`);
+      } catch (err) {
+        say('That file isn’t a Paddle Battle backup. Choose a .json file made with Export backup.');
+      }
+      $('importFile').value = '';
+    };
+    reader.readAsText(file);
+  });
+  $('wipe').onclick = () => {
+    if (confirm('Delete every session and reset names? This can’t be undone.')) {
+      state = { names: ['', ''], entries: [], muted: state.muted, closedDates: [], snackDone: {}, undo: [] };
+      save(); renderAll();
+    }
+  };
+
+  // ---------- confetti ----------
+  const cv = $('confetti'), ctx = cv.getContext('2d');
+  let bits = [], raf = 0, stopAt = 0;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function confetti() {
+    if (reduce) return;
+    cv.width = innerWidth; cv.height = innerHeight; cv.style.display = 'block';
+    const cols = ['#ff5fa2', '#3de3ea', '#ffd23f', '#ff8a1f', '#fff4d6'];
+    bits = Array.from({ length: 90 }, () => ({
+      x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * .4,
+      s: 6 + Math.floor(Math.random() * 3) * 4, vy: 3 + Math.random() * 5, vx: (Math.random() - .5) * 2,
+      c: cols[Math.floor(Math.random() * cols.length)]
+    }));
+    stopAt = performance.now() + 2200;
+    cancelAnimationFrame(raf);
+    const tick = t => {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      bits.forEach(b => { b.y += b.vy; b.x += b.vx; ctx.fillStyle = b.c; ctx.fillRect(Math.round(b.x), Math.round(b.y), b.s, b.s); });
+      if (t > stopAt) { cv.style.display = 'none'; return; }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

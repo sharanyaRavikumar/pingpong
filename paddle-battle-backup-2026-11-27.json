@@ -1,0 +1,28 @@
+{
+  "app": "paddle-battle",
+  "version": 4,
+  "exportedAt": "2026-11-27T10:25:19.541Z",
+  "names": [
+    "Jesper",
+    "Sharanya"
+  ],
+  "entries": [
+    {
+      "date": "2026-10-24",
+      "wa": 8,
+      "wb": 8,
+      "wd": 0
+    },
+    {
+      "date": "2026-10-31",
+      "wa": 8,
+      "wb": 6,
+      "wd": 0
+    }
+  ],
+  "closedDates": [
+    "2026-10-24",
+    "2026-10-31"
+  ],
+  "snackDone": {}
+}
