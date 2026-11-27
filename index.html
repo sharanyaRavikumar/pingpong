@@ -193,6 +193,23 @@
   .champs .btn { font-size: 10px; padding: 10px 12px; }
   .owed { color: var(--ball); }
 
+  /* ---------- sync ---------- */
+  .sync-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .sync-row[hidden] { display: none; }
+  .sync-row input {
+    flex: 1 1 260px; min-width: 0; background: #0b0724; border: 3px solid var(--cream); border-radius: 4px;
+    padding: 10px 12px; font-size: 22px;
+  }
+  details.setup { margin-top: 18px; border-top: 3px dotted rgba(255,244,214,.3); padding-top: 14px; }
+  details.setup summary { cursor: pointer; font-size: 26px; color: var(--gold); }
+  details.setup ol { padding-left: 26px; margin: 14px 0; }
+  details.setup li { margin-bottom: 14px; }
+  details.setup pre {
+    background: #0b0724; border: 3px solid rgba(255,244,214,.45); border-radius: 4px; padding: 10px;
+    font-family: var(--body); font-size: 19px; line-height: 1.15; max-height: 220px; overflow: auto; margin: 10px 0;
+    white-space: pre;
+  }
+
   #confetti { position: fixed; inset: 0; z-index: 41; pointer-events: none; display: none; }
 
   @media (max-width: 560px) {
@@ -276,6 +293,36 @@
       </div>
     </section>
 
+    <section class="panel" aria-labelledby="sync-h">
+      <h2 id="sync-h">Auto-save to Google Sheets</h2>
+      <div class="card">
+        <p style="margin:0 0 14px" id="syncIntro">Connect a Google Sheet and every change saves itself, so you never need to export. Your scores also show up in the sheet as a readable table.</p>
+        <div class="sync-row" id="syncConnect">
+          <input type="url" id="syncUrl" placeholder="Paste your web app link here" aria-label="Google Sheets web app link" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button class="btn hot" id="syncConnectBtn">Connect</button>
+        </div>
+        <div class="sync-row" id="syncConnected" hidden>
+          <button class="btn" id="syncNowBtn">Sync now</button>
+          <button class="btn ghost" id="syncOffBtn">Disconnect</button>
+        </div>
+        <div class="status" id="syncMsg" role="status" style="text-align:left; margin-top:14px; font-size:24px"></div>
+        <details class="setup" id="syncSetup">
+          <summary>How to set it up (about 5 minutes, once)</summary>
+          <ol>
+            <li>Create a new Google Sheet (open <b>sheets.new</b> on a computer).</li>
+            <li>In the sheet, choose <b>Extensions</b>, then <b>Apps Script</b>. Delete the code that's there and paste this in, then save:
+              <pre id="syncCode" tabindex="0"></pre>
+              <button class="btn" id="copyCode" type="button">Copy code</button>
+            </li>
+            <li>Choose <b>Deploy</b>, then <b>New deployment</b>. Click the gear and pick <b>Web app</b>. Set <b>Execute as</b> to <b>Me</b> and <b>Who has access</b> to <b>Anyone</b>. Press <b>Deploy</b>.</li>
+            <li>Google asks for permission. If you see a warning, choose <b>Advanced</b>, then <b>Go to project</b>, and allow it.</li>
+            <li>Copy the <b>Web app URL</b> it shows you, paste it above on your phone, and press <b>Connect</b>.</li>
+          </ol>
+          <p class="hint">Keep that link private. Anyone who has it can read or change your scores. It's saved only on this phone, not in the page.</p>
+        </details>
+      </div>
+    </section>
+
     <section class="panel" aria-labelledby="backup-h">
       <h2 id="backup-h">Backup</h2>
       <div class="card">
@@ -326,9 +373,10 @@
     return [...by.values()].filter(e => e.wa + e.wb + e.wd > 0).sort((x, y) => x.date.localeCompare(y.date));
   }
 
-  let state = { names: ['', ''], entries: [], muted: false, closedDates: [], snackDone: {}, undo: [] };
+  let state = { names: ['', ''], entries: [], muted: false, closedDates: [], snackDone: {}, undo: [], updatedAt: 0 };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY)) || {};
+    state.updatedAt = Number(raw.updatedAt) || 0;
     state.names = Array.isArray(raw.names) ? [String(raw.names[0] || '').slice(0, 14), String(raw.names[1] || '').slice(0, 14)] : state.names;
     state.entries = normalizeList(raw.entries || raw.matches);
     state.muted = !!raw.muted;
@@ -336,8 +384,11 @@
     state.snackDone = raw.snackDone && typeof raw.snackDone === 'object' ? raw.snackDone : {};
     state.undo = Array.isArray(raw.undo) ? raw.undo.filter(u => u && isDate(u.date) && ['wa', 'wb', 'wd'].includes(u.k)).slice(-30) : [];
   } catch (e) {}
-  const save = () => {
-    try { localStorage.setItem(KEY, JSON.stringify({ names: state.names, entries: state.entries, muted: state.muted, closedDates: state.closedDates, snackDone: state.snackDone, undo: state.undo })); } catch (e) {}
+  // save(true) = store locally without marking a change (used for settings and when loading from the sheet)
+  const save = quiet => {
+    if (!quiet) state.updatedAt = Date.now();
+    try { localStorage.setItem(KEY, JSON.stringify({ names: state.names, entries: state.entries, muted: state.muted, closedDates: state.closedDates, snackDone: state.snackDone, undo: state.undo, updatedAt: state.updatedAt })); } catch (e) {}
+    if (!quiet) schedulePush();
   };
 
   const nm = i => (state.names[i] || '').trim() || (i === 0 ? 'Player 1' : 'Player 2');
@@ -590,7 +641,7 @@
     }
     save(); beep(300, .1); renderAll();
   };
-  $('mute').onclick = () => { state.muted = !state.muted; save(); renderBoard(); };
+  $('mute').onclick = () => { state.muted = !state.muted; save(true); renderBoard(); };
   ['name1', 'name2'].forEach((id, i) => $(id).addEventListener('input', e => {
     state.names[i] = e.target.value; save(); renderAll();
   }));
@@ -695,10 +746,143 @@
   });
   $('wipe').onclick = () => {
     if (confirm('Delete every session and reset names? This can’t be undone.')) {
-      state = { names: ['', ''], entries: [], muted: state.muted, closedDates: [], snackDone: {}, undo: [] };
+      state = { names: ['', ''], entries: [], muted: state.muted, closedDates: [], snackDone: {}, undo: [], updatedAt: 0 };
       save(); renderAll();
     }
   };
+
+  // ---------- Google Sheets sync ----------
+  const APPS_SCRIPT = [
+    'function doGet() {',
+    "  var sh = SpreadsheetApp.getActive().getSheetByName('Data');",
+    "  var txt = sh ? String(sh.getRange('A1').getValue()) : '';",
+    "  return ContentService.createTextOutput(txt || '{}').setMimeType(ContentService.MimeType.JSON);",
+    '}',
+    '',
+    'function doPost(e) {',
+    '  var lock = LockService.getScriptLock();',
+    '  lock.waitLock(15000);',
+    '  try {',
+    '    var data = JSON.parse(e.postData.contents);',
+    '    var ss = SpreadsheetApp.getActive();',
+    "    var d = ss.getSheetByName('Data') || ss.insertSheet('Data');",
+    "    d.getRange('A1').setValue(JSON.stringify(data));",
+    "    var s = ss.getSheetByName('Sessions') || ss.insertSheet('Sessions');",
+    '    s.clear();',
+    "    var n1 = (data.names && data.names[0]) || 'Player 1';",
+    "    var n2 = (data.names && data.names[1]) || 'Player 2';",
+    "    var rows = [['Date', n1 + ' wins', n2 + ' wins', 'Draws', 'Session winner']];",
+    '    (data.entries || []).forEach(function (x) {',
+    "      var w = x.wa > x.wb ? n1 : x.wb > x.wa ? n2 : 'Tied';",
+    '      rows.push([x.date, x.wa, x.wb, x.wd || 0, w]);',
+    '    });',
+    '    s.getRange(1, 1, rows.length, 5).setValues(rows);',
+    "    return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);",
+    '  } finally {',
+    '    lock.releaseLock();',
+    '  }',
+    '}'
+  ].join('\n');
+  $('syncCode').textContent = APPS_SCRIPT;
+  $('copyCode').onclick = async () => {
+    try { await navigator.clipboard.writeText(APPS_SCRIPT); $('copyCode').textContent = 'Copied ✓'; }
+    catch (e) { const r = document.createRange(); r.selectNodeContents($('syncCode')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('copyCode').textContent = 'Now press copy on your keyboard'; }
+    setTimeout(() => { $('copyCode').textContent = 'Copy code'; }, 2500);
+  };
+
+  const SYNC_KEY = 'paddle-battle-sync';
+  let sync = { url: '' };
+  try { Object.assign(sync, JSON.parse(localStorage.getItem(SYNC_KEY)) || {}); } catch (e) {}
+  const saveSync = () => { try { localStorage.setItem(SYNC_KEY, JSON.stringify({ url: sync.url })); } catch (e) {} };
+  const hhmm = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const setSyncMsg = t => { $('syncMsg').textContent = t; };
+  const OFFLINE_MSG = 'Couldn’t reach your sheet. Your scores are safe on this phone and will upload on the next change.';
+  let pushTimer = 0, pushing = false, pushAgain = false;
+
+  function renderSync() {
+    const on = !!sync.url;
+    $('syncConnect').hidden = on;
+    $('syncConnected').hidden = !on;
+    $('syncIntro').textContent = on
+      ? 'Connected. Every change saves to your Google Sheet by itself.'
+      : 'Connect a Google Sheet and every change saves itself, so you never need to export. Your scores also show up in the sheet as a readable table.';
+    $('syncSetup').open = !on && $('syncSetup').open;
+  }
+  const payload = () => ({ v: 1, updatedAt: state.updatedAt, names: state.names, entries: state.entries, closedDates: state.closedDates, snackDone: state.snackDone });
+
+  async function pullRemote() {
+    const r = await fetch(sync.url, { cache: 'no-store' });
+    if (!r.ok) throw new Error('http ' + r.status);
+    return await r.json();
+  }
+  async function pushRemote() {
+    const r = await fetch(sync.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload()) });
+    if (!r.ok) throw new Error('http ' + r.status);
+    const j = await r.json();
+    if (!j || !j.ok) throw new Error('rejected');
+  }
+  function schedulePush() {
+    if (!sync.url) return;
+    clearTimeout(pushTimer);
+    setSyncMsg('Saving to your sheet…');
+    pushTimer = setTimeout(doPush, 1200);
+  }
+  async function doPush() {
+    if (!sync.url) return;
+    if (pushing) { pushAgain = true; return; }
+    pushing = true;
+    try { await pushRemote(); setSyncMsg('Saved to your sheet at ' + hhmm() + '.'); }
+    catch (e) { setSyncMsg(OFFLINE_MSG); }
+    pushing = false;
+    if (pushAgain) { pushAgain = false; doPush(); }
+  }
+  function adoptRemote(r) {
+    state.names = Array.isArray(r.names) ? [String(r.names[0] || '').slice(0, 14), String(r.names[1] || '').slice(0, 14)] : state.names;
+    state.entries = normalizeList(r.entries);
+    state.closedDates = Array.isArray(r.closedDates) ? r.closedDates.filter(isDate) : [];
+    state.snackDone = r.snackDone && typeof r.snackDone === 'object' ? r.snackDone : {};
+    state.updatedAt = Number(r.updatedAt) || Date.now();
+    state.undo = [];
+    save(true); renderAll();
+  }
+  // Compare this phone with the sheet and keep whichever changed last. `first` = just connected.
+  async function reconcile(first) {
+    if (!sync.url) return;
+    setSyncMsg('Checking your sheet…');
+    try {
+      const r = await pullRemote();
+      const rt = Number(r && r.updatedAt) || 0;
+      const remoteN = Array.isArray(r && r.entries) ? normalizeList(r.entries).length : 0;
+      if (first && remoteN && state.entries.length) {
+        const useSheet = confirm(`Your sheet already has ${plural(remoteN, 'session', 'sessions')} and this phone has ${plural(state.entries.length, 'session', 'sessions')}.\n\nOK = load the sheet's scores onto this phone (replaces what's here).\nCancel = overwrite the sheet with this phone's scores.`);
+        if (useSheet) { adoptRemote(r); setSyncMsg('Loaded your sheet at ' + hhmm() + '.'); return; }
+        state.updatedAt = Date.now(); save(true); await pushRemote(); setSyncMsg('Sheet updated from this phone at ' + hhmm() + '.'); return;
+      }
+      if (rt > state.updatedAt && remoteN) { adoptRemote(r); setSyncMsg('Loaded the latest scores from your sheet at ' + hhmm() + '.'); }
+      else if (state.updatedAt > rt || (!remoteN && state.entries.length)) {
+        if (!state.updatedAt) { state.updatedAt = Date.now(); save(true); }
+        await pushRemote(); setSyncMsg('Saved to your sheet at ' + hhmm() + '.');
+      } else setSyncMsg('Up to date. Checked at ' + hhmm() + '.');
+    } catch (e) { setSyncMsg(OFFLINE_MSG); }
+  }
+
+  $('syncConnectBtn').onclick = () => {
+    const url = $('syncUrl').value.trim();
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[^\s]+\/exec$/.test(url)) {
+      setSyncMsg('That doesn’t look like a web app link. It should start with https://script.google.com/macros/s/ and end with /exec.');
+      return;
+    }
+    sync.url = url; saveSync(); $('syncUrl').value = '';
+    renderSync(); reconcile(true);
+  };
+  $('syncNowBtn').onclick = () => reconcile(false);
+  $('syncOffBtn').onclick = () => {
+    if (!confirm('Stop saving to Google Sheets? Your scores stay on this phone and in the sheet.')) return;
+    sync.url = ''; saveSync(); clearTimeout(pushTimer);
+    renderSync(); setSyncMsg('Disconnected.');
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reconcile(false); });
+  window.addEventListener('online', () => reconcile(false));
 
   // ---------- confetti ----------
   const cv = $('confetti'), ctx = cv.getContext('2d');
@@ -725,6 +909,8 @@
   }
 
   renderAll();
+  renderSync();
+  if (sync.url) reconcile(false);
 })();
 </script>
 </body>
